@@ -12,6 +12,7 @@ struct Comment: Codable {
     var body: some Scene { WindowGroup { ContentView() } }
 }
 struct ContentView: View {
+    @State private var watchURL = ""
     @State private var video: URL?
     @State private var comments: [Comment] = []
     @State private var importing = false
@@ -23,6 +24,19 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("ニコニコ動画") {
+                    TextField("動画URLまたは sm番号", text: $watchURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("コメントを自動取得") {
+                        busy = true; message = ""; comments = []; output = nil
+                        Task { @MainActor in
+                            do { comments = try await NicoFetch.load(watchURL); message = "コメント取得完了: \\(comments.count)件" }
+                            catch { message = error.localizedDescription }
+                            busy = false
+                        }
+                    }.disabled(watchURL.isEmpty || busy)
+                }
                 Section("入力") {
                     Button("動画を選択") { importing = true }
                     Text(video?.lastPathComponent ?? "未選択")
