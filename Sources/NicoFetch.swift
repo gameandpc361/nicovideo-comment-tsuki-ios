@@ -3,9 +3,9 @@ import Foundation
 enum NicoFetch {
     static func load(_ input: String) async throws -> [Comment] {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let id = trimmed.components(separatedBy: "/").last?.components(separatedBy: "?").first ?? ""
+        let id = String(trimmed.components(separatedBy: "/").last?.components(separatedBy: "?").first ?? "")
         guard id.range(of: #"^(sm|so|nm)[0-9]+$"#, options: .regularExpression) != nil else { throw err("動画URLまたはIDが無効です") }
-        let track = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10) + "_" + String(Int(Date().timeIntervalSince1970 * 1000))
+        let track = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10)) + "_" + String(Int(Date().timeIntervalSince1970 * 1000))
         var parts = URLComponents(string: "https://www.nicovideo.jp/api/watch/v3_guest/" + id)!
         parts.queryItems = [URLQueryItem(name: "actionTrackId", value: track)]
         var req = URLRequest(url: parts.url!)
