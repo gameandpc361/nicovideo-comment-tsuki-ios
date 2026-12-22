@@ -27,7 +27,7 @@ struct ContentView: View {
                     Button("動画を選択") { importing = true }
                     Text(video?.lastPathComponent ?? "未選択")
                     Button("コメントJSONを選択") { importingJSON = true }
-                    Text("コメント数: \\(comments.count)")
+                    Text("コメント数: \(comments.count)")
                 }
                 Section("書き出し") {
                     Button("コメントを焼き込んでMP4出力") { export() }
