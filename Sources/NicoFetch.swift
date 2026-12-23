@@ -2,7 +2,7 @@ import Foundation
 import AVFoundation
 
 enum NicoFetch {
-    static func load(_ input: String, log: @MainActor (String) -> Void = { _ in }) async throws -> [Comment] {
+    static func load(_ input: String, log: @escaping @MainActor (String) -> Void = { _ in }) async throws -> [Comment] {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let id = String(trimmed.components(separatedBy: "/").last?.components(separatedBy: "?").first ?? "")
         guard id.range(of: #"^(sm|so|nm)[0-9]+$"#, options: .regularExpression) != nil else { throw err("動画URLまたはIDが無効です") }
@@ -41,7 +41,7 @@ enum NicoFetch {
             return Comment(text: body, start: ms.doubleValue / 1000, commands: c["commands"] as? [String])
         }
     }
-    static func download(_ input: String, log: @MainActor (String) -> Void = { _ in }) async throws -> URL {
+    static func download(_ input: String, log: @escaping @MainActor (String) -> Void = { _ in }) async throws -> URL {
         let id = String(input.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "/").last?.components(separatedBy: "?").first ?? "")
         guard id.range(of: #"^(sm|so|nm)[0-9]+$"#, options: .regularExpression) != nil else { throw err("無効な動画ID") }
         let track = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10)) + "_" + String(Int(Date().timeIntervalSince1970 * 1000))
