@@ -29,7 +29,7 @@ struct ContentView: View {
                     TextField("動画URLまたは sm番号", text: $watchURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Button("コメントを自動取得") {
+                    Button("動画とコメントを自動取得") {
                         busy = true; message = ""; comments = []; output = nil
                         Task { @MainActor in
                             do { comments = try await NicoFetch.load(watchURL); message = "コメント取得完了: \\(comments.count)件" }
