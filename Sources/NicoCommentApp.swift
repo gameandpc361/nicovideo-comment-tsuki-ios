@@ -20,6 +20,13 @@ struct ContentView: View {
     @State private var importingJSON = false
     @State private var busy = false
     @State private var message = ""
+    @State private var logs: [String] = []
+    @State private var phase = "待機中"
+    @MainActor func log(_ text: String) {
+        let time = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+        logs.append("[\(time)] \(text)")
+        if logs.count > 200 { logs.removeFirst() }
+    }
     @State private var output: URL?
     @State private var session: AVAssetExportSession?
     var body: some View {
@@ -30,10 +37,24 @@ struct ContentView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     Button("動画とコメントを自動取得") {
-                        busy = true; message = ""; comments = []; output = nil
+                        busy = true; message = ""; comments = []; output = nil; video = nil
+                        let input = watchURL
+                        log("取得開始")
                         Task { @MainActor in
-                            do { comments = try await NicoFetch.load(watchURL); message = "コメント取得完了: \\(comments.count)件" }
-                            catch { message = error.localizedDescription }
+                            do {
+                                phase = "コメント取得中"; log(phase)
+                                comments = try await NicoFetch.load(input)
+                                log("コメント取得完了: \(comments.count)件")
+                                phase = "動画取得中"; log(phase)
+                                let file = try await NicoFetch.download(input)
+                                video = file
+                                let bytes = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
+                                log("動画取得完了: \(bytes) bytes")
+                                phase = "取得完了"; message = phase
+                            } catch {
+                                phase = "取得失敗"; message = error.localizedDescription
+                                log("失敗: \(error.localizedDescription)")
+                            }
                             busy = false
                         }
                     }.disabled(watchURL.isEmpty || busy)
@@ -49,7 +70,15 @@ struct ContentView: View {
                         .disabled(video == nil || comments.isEmpty || busy)
                     if busy { ProgressView("書き出し中") }
                     if let output { ShareLink("完成したMP4を共有", item: output) }
+                    Text(phase)
                     Text(message)
+                }
+                Section("診断ログ") {
+                    Button("ログをコピー") { UIPasteboard.general.string = logs.joined(separator: "\n") }
+                    Button("ログを消去") { logs.removeAll() }
+                    ForEach(Array(logs.enumerated()), id: \.offset) { item in
+                        Text(item.element).font(.caption.monospaced()).textSelection(.enabled)
+                    }
                 }
                 Section("JSON形式") {
                     Text("[{\"text\":\"こんにちは\",\"start\":1.0}]")
@@ -83,7 +112,7 @@ struct ContentView: View {
     }
     @MainActor func export() {
         guard let video else { return }
-        busy = true; output = nil; message = ""
+        busy = true; output = nil; message = ""; phase = "書き出し中"; log(phase)
         Task {
             do {
                 let asset = AVURLAsset(url: video)
@@ -162,9 +191,9 @@ struct ContentView: View {
                 exporter.videoComposition = composition
                 session = exporter
                 await exporter.export()
-                if exporter.status == .completed { output = dest; message = "完了" }
-                else { message = exporter.error?.localizedDescription ?? "書き出し失敗" }
-            } catch { message = error.localizedDescription }
+                if exporter.status == .completed { output = dest; message = "完了"; phase = "完了"; let bytes = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value ?? 0; log("書き出し完了: \(bytes) bytes") }
+                else { message = exporter.error?.localizedDescription ?? "書き出し失敗"; phase = "書き出し失敗"; log(message) }
+            } catch { message = error.localizedDescription; phase = "書き出し失敗"; log(message) }
             busy = false
         }
     }
