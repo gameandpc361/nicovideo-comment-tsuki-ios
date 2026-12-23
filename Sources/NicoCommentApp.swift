@@ -7,6 +7,7 @@ import QuartzCore
 struct Comment: Codable {
     let text: String
     let start: Double
+    var commands: [String]? = nil
 }
 @main struct NicoCommentApp: App {
     var body: some Scene { WindowGroup { ContentView() } }
@@ -114,10 +115,13 @@ struct ContentView: View {
                 let font = max(18, h * 0.045)
                 let lanes = max(1, Int(h / (font * 1.5)))
                 for (i, c) in comments.enumerated() where c.start < seconds {
+                    let commands = c.commands ?? []
+                    let palette: [String: UIColor] = ["white": .white, "red": .red, "pink": .systemPink, "orange": .orange, "yellow": .yellow, "green": .green, "cyan": .cyan, "blue": .blue, "purple": .purple, "black": .black]
+                    let color = commands.compactMap { palette[$0.lowercased()] }.first ?? .white
                     let layer = CATextLayer()
                     layer.string = NSAttributedString(string: c.text, attributes: [
                         .font: UIFont.boldSystemFont(ofSize: font),
-                        .foregroundColor: UIColor.white,
+                        .foregroundColor: color,
                         .strokeColor: UIColor.black,
                         .strokeWidth: -3
                     ])
@@ -125,11 +129,12 @@ struct ContentView: View {
                     layer.alignmentMode = .left
                     layer.isWrapped = false
                     let width = max(font * 2, (c.text as NSString).size(withAttributes: [.font: UIFont.boldSystemFont(ofSize: font)]).width + font)
-                    let y = h - CGFloat(i % lanes + 1) * font * 1.4
+                    let fixed = commands.contains("ue") || commands.contains("shita")
+                    let y = commands.contains("shita") ? 0 : (commands.contains("ue") ? h - font * 1.5 : h - CGFloat(i % lanes + 1) * font * 1.4)
                     layer.frame = CGRect(x: w, y: y, width: width, height: font * 1.5)
                     let animation = CABasicAnimation(keyPath: "position.x")
-                    animation.fromValue = w + width / 2
-                    animation.toValue = -width / 2
+                    animation.fromValue = fixed ? w / 2 : w + width / 2
+                    animation.toValue = fixed ? w / 2 : -width / 2
                     animation.beginTime = AVCoreAnimationBeginTimeAtZero + c.start
                     animation.duration = 4
                     animation.fillMode = .both
@@ -138,7 +143,7 @@ struct ContentView: View {
                     root.addSublayer(layer)
                 }
                 composition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: root)
-                guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+                guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1280x720) else {
                     throw NSError(domain: "NicoComment", code: 3)
                 }
                 let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
