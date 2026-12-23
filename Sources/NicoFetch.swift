@@ -35,7 +35,7 @@ enum NicoFetch {
               let threads = payload["threads"] as? [[String: Any]] else { throw err("コメント取得に失敗しました") }
         return threads.flatMap { $0["comments"] as? [[String: Any]] ?? [] }.compactMap { c in
             guard let body = c["body"] as? String, let ms = c["vposMs"] as? NSNumber else { return nil }
-            return Comment(text: body, start: ms.doubleValue / 1000)
+            return Comment(text: body, start: ms.doubleValue / 1000, commands: c["commands"] as? [String])
         }
     }
     static func err(_ text: String) -> NSError { NSError(domain: "NicoFetch", code: 1, userInfo: [NSLocalizedDescriptionKey: text]) }
