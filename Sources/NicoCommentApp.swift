@@ -140,6 +140,16 @@ struct ContentView: View {
                     animation.fillMode = .both
                     animation.isRemovedOnCompletion = false
                     layer.add(animation, forKey: "scroll")
+                    if fixed {
+                        layer.opacity = 0
+                        let visible = CABasicAnimation(keyPath: "opacity")
+                        visible.fromValue = 1
+                        visible.toValue = 1
+                        visible.beginTime = AVCoreAnimationBeginTimeAtZero + c.start
+                        visible.duration = 4
+                        visible.fillMode = .removed
+                        layer.add(visible, forKey: "visible")
+                    }
                     root.addSublayer(layer)
                 }
                 composition.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: root)
