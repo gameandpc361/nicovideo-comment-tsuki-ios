@@ -50,8 +50,8 @@ enum NicoFetch {
         var req = URLRequest(url: watch.url!)
         req.setValue("6", forHTTPHeaderField: "X-Frontend-Id")
         req.setValue("0", forHTTPHeaderField: "X-Frontend-Version")
-        let (data, response) = try await URLSession.shared.data(for: req)
-        await log("動画情報 HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+        let (data, watchResponse) = try await URLSession.shared.data(for: req)
+        await log("動画情報 HTTP \((watchResponse as? HTTPURLResponse)?.statusCode ?? 0)")
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let info = root["data"] as? [String: Any],
               let media = info["media"] as? [String: Any],
