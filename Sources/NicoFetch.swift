@@ -2,7 +2,7 @@ import Foundation
 import AVFoundation
 
 enum NicoFetch {
-    static func load(_ input: String) async throws -> [Comment] {
+    static func load(_ input: String, log: @MainActor (String) -> Void = { _ in }) async throws -> [Comment] {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let id = String(trimmed.components(separatedBy: "/").last?.components(separatedBy: "?").first ?? "")
         guard id.range(of: #"^(sm|so|nm)[0-9]+$"#, options: .regularExpression) != nil else { throw err("動画URLまたはIDが無効です") }
@@ -13,6 +13,7 @@ enum NicoFetch {
         req.setValue("6", forHTTPHeaderField: "X-Frontend-Id")
         req.setValue("0", forHTTPHeaderField: "X-Frontend-Version")
         let (data, response) = try await URLSession.shared.data(for: req)
+        await log("視聴情報 HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let info = root["data"] as? [String: Any],
@@ -30,6 +31,7 @@ enum NicoFetch {
         post.setValue("0", forHTTPHeaderField: "X-Frontend-Version")
         post.httpBody = try JSONSerialization.data(withJSONObject: ["params": params, "threadKey": key, "additionals": [:]] as [String: Any])
         let (bytes, resp) = try await URLSession.shared.data(for: post)
+        await log("コメント API HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)")
         guard (resp as? HTTPURLResponse)?.statusCode == 200,
               let obj = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
               let payload = obj["data"] as? [String: Any],
@@ -39,7 +41,7 @@ enum NicoFetch {
             return Comment(text: body, start: ms.doubleValue / 1000, commands: c["commands"] as? [String])
         }
     }
-    static func download(_ input: String) async throws -> URL {
+    static func download(_ input: String, log: @MainActor (String) -> Void = { _ in }) async throws -> URL {
         let id = String(input.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "/").last?.components(separatedBy: "?").first ?? "")
         guard id.range(of: #"^(sm|so|nm)[0-9]+$"#, options: .regularExpression) != nil else { throw err("無効な動画ID") }
         let track = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10)) + "_" + String(Int(Date().timeIntervalSince1970 * 1000))
@@ -48,7 +50,8 @@ enum NicoFetch {
         var req = URLRequest(url: watch.url!)
         req.setValue("6", forHTTPHeaderField: "X-Frontend-Id")
         req.setValue("0", forHTTPHeaderField: "X-Frontend-Version")
-        let (data, _) = try await URLSession.shared.data(for: req)
+        let (data, response) = try await URLSession.shared.data(for: req)
+        await log("動画情報 HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let info = root["data"] as? [String: Any],
               let media = info["media"] as? [String: Any],
@@ -73,11 +76,13 @@ enum NicoFetch {
         post.setValue(key, forHTTPHeaderField: "X-Access-Right-Key")
         post.httpBody = try JSONSerialization.data(withJSONObject: ["outputs": [[v, a]]])
         let (bytes, response) = try await URLSession.shared.data(for: post)
+        await log("配信取得 HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
         guard (response as? HTTPURLResponse)?.statusCode == 201,
               let obj = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
               let payload = obj["data"] as? [String: Any],
               let urlString = payload["contentUrl"] as? String,
               let url = URL(string: urlString), url.scheme == "https" else { throw err("動画ストリームを取得できません") }
+        await log("ストリーム保存開始")
         let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies ?? []])
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else { throw err("動画の保存を開始できません") }
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
