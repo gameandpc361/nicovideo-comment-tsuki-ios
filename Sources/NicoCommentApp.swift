@@ -43,10 +43,10 @@ struct ContentView: View {
                         Task { @MainActor in
                             do {
                                 phase = "コメント取得中"; log(phase)
-                                comments = try await NicoFetch.load(input)
+                                comments = try await NicoFetch.load(input, log: { log($0) })
                                 log("コメント取得完了: \(comments.count)件")
                                 phase = "動画取得中"; log(phase)
-                                let file = try await NicoFetch.download(input)
+                                let file = try await NicoFetch.download(input, log: { log($0) })
                                 video = file
                                 let bytes = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
                                 log("動画取得完了: \(bytes) bytes")
