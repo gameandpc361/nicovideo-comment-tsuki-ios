@@ -88,7 +88,16 @@ enum NicoFetch {
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
         exporter.outputURL = dest
         exporter.outputFileType = .mp4
+        let progress = Task { @MainActor in
+            var last = -1
+            while !Task.isCancelled {
+                let percent = Int(exporter.progress * 100)
+                if percent != last { await log("動画保存 \(percent)%"); last = percent }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
         await exporter.export()
+        progress.cancel()
         guard exporter.status == .completed else { throw exporter.error ?? err("動画の取得に失敗しました") }
         return dest
     }
